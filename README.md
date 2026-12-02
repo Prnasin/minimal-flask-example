@@ -70,3 +70,53 @@ Now the application is served on `localhost:8600`. To run the automated tests fo
 ```
 pytest --host http://localhost:8600
 ```
+
+## Docker (Production Multi-Stage Build)
+
+> **Compatibility & Production Notes:** [`src/api_spec.py`](src/api_spec.py) was updated to pass `metadata={"description": ...}` for `marshmallow==4.4.0` compatibility, and [`requirements.txt`](requirements.txt) pins tested runtime/test dependencies (with `gunicorn==27.0.1` in `Dockerfile` replacing `uwsgi`).
+
+Build the production image (uses `python:3.11-slim`, Gunicorn on port `8600`, and non-root user `appuser`):
+
+```bash
+docker build -t minimal-flask-api:prod .
+```
+
+Verify the non-root container user and start the container mapped to host port `8080` (avoiding common host port `5000` collisions):
+
+```bash
+docker run --rm minimal-flask-api:prod id
+docker run -d \
+  --name flask-api-prod \
+  -p 8080:8600 \
+  --restart unless-stopped \
+  minimal-flask-api:prod
+```
+
+Check container health (`(healthy)` after ~10s) and inspect Gunicorn logs:
+
+```bash
+docker ps --filter "name=flask-api-prod"
+docker logs flask-api-prod
+```
+
+Verify endpoints and Swagger UI:
+
+```bash
+curl -i http://localhost:8080/api/v1/path_for_blueprint_x/test
+curl -I http://localhost:8080/api/docs/
+```
+
+Open `http://localhost:8080/api/docs` in a browser to explore the interactive Swagger UI, or run the pytest suite against the running container:
+
+```bash
+python3 -m venv .test-venv && source .test-venv/bin/activate
+pip install pytest requests openapi-spec-validator
+pytest --host http://localhost:8080
+deactivate && rm -rf .test-venv
+```
+
+Stop and remove the container when finished:
+
+```bash
+docker stop flask-api-prod && docker rm flask-api-prod
+```

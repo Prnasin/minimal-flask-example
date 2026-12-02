@@ -16,10 +16,10 @@ spec = APISpec(
 
 # Define schemas
 class InputSchema(Schema):
-    number = fields.Int(description="An integer.", required=True)
+    number = fields.Int(required=True, metadata={"description": "An integer."})
 
 class OutputSchema(Schema):
-    msg = fields.String(description="A message.", required=True)
+    msg = fields.String(required=True, metadata={"description": "A message."})
 
 # register schemas with spec
 spec.components.schema("Input", schema=InputSchema)
